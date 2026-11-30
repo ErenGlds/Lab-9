@@ -170,3 +170,10 @@ button:disabled {
   background: #e5e7eb;
   border-radius: 999px;
 }
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}

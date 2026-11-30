@@ -12,6 +12,9 @@ import BookList from "./components/BookList";
 import BookForm from "./components/BookForm";
 import StatsPanel from "./components/StatsPanel";
 import AuthorsPanel from "./components/AuthorsPanel";
+import Pagination from "./components/Pagination";
+
+const PAGE_SIZE = 10;
 
 const INITIAL_FILTERS = {
   q: "",
@@ -21,6 +24,8 @@ const INITIAL_FILTERS = {
   read: "",
   sort: "",
   order: "asc",
+  page: 1,
+  limit: PAGE_SIZE,
 };
 
 function describe(err) {
@@ -87,12 +92,17 @@ function App() {
   const loading = result.key !== requestKey;
   const error = loading ? null : result.error;
   const books = result.books;
+  const total = result.total;
   const authors = authorsResult.authors;
   const authorsLoadError =
     authorsResult.key === authorsKey ? authorsResult.error : null;
 
   const changeFilters = (changes) => {
-    setFilters((current) => ({ ...current, ...changes }));
+    setFilters((current) => ({ ...current, ...changes, page: 1 }));
+  };
+
+  const changePage = (page) => {
+    setFilters((current) => ({ ...current, page }));
   };
 
   const openForm = (book) => {
@@ -239,6 +249,16 @@ function App() {
           onToggleRead={toggleRead}
           onRate={rateBook}
           onDelete={removeBook}
+        />
+      )}
+
+      {!error && (
+        <Pagination
+          page={filters.page}
+          total={total}
+          limit={filters.limit}
+          disabled={loading}
+          onChange={changePage}
         />
       )}
     </div>
