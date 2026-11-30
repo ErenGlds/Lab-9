@@ -389,6 +389,50 @@ app.delete(
   }),
 );
 
+app.get(
+  "/api/stats",
+  route(async (req, res) => {
+    const [totals, genres] = await Promise.all([
+      Book.aggregate([
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            read: { $sum: { $cond: ["$read", 1, 0] } },
+            ratingSum: {
+              $sum: { $cond: [{ $isNumber: "$rating" }, "$rating", 0] },
+            },
+            ratingCount: { $sum: { $cond: [{ $isNumber: "$rating" }, 1, 0] } },
+          },
+        },
+      ]),
+      Book.aggregate([
+        { $group: { _id: "$genre", count: { $sum: 1 } } },
+        { $sort: { _id: 1 } },
+      ]),
+    ]);
+
+    const summary = totals[0] ?? {
+      total: 0,
+      read: 0,
+      ratingSum: 0,
+      ratingCount: 0,
+    };
+    const averageRating =
+      summary.ratingCount === 0
+        ? null
+        : Math.round((summary.ratingSum / summary.ratingCount) * 10) / 10;
+
+    res.json({
+      total: summary.total,
+      read: summary.read,
+      unread: summary.total - summary.read,
+      averageRating,
+      byGenre: Object.fromEntries(genres.map((item) => [item._id, item.count])),
+    });
+  }),
+);
+
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Not found" });
 });
