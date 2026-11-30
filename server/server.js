@@ -2,12 +2,25 @@ import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import Author from "./models/Author.js";
-import Book from "./models/Book.js";
+import Book, { GENRES } from "./models/Book.js";
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
 const MONGODB_URI =
   process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/readinglist";
+
+const SORT_FIELDS = ["title", "year", "rating", "createdAt"];
+const QUERY_KEYS = [
+  "genre",
+  "read",
+  "author",
+  "tag",
+  "q",
+  "sort",
+  "order",
+  "limit",
+  "page",
+];
 
 const app = express();
 
@@ -61,6 +74,91 @@ function pick(body, keys) {
 
 function badId(res) {
   return res.status(400).json({ error: "id must be a valid ObjectId" });
+}
+
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function parseListQuery(query) {
+  for (const key of QUERY_KEYS) {
+    if (Array.isArray(query[key])) {
+      return { error: `Query parameter "${key}" must not be repeated` };
+    }
+  }
+
+  const {
+    genre,
+    read,
+    author,
+    tag,
+    q,
+    sort = "createdAt",
+    order = "asc",
+  } = query;
+  const filter = {};
+
+  if (genre !== undefined) {
+    if (!GENRES.includes(genre)) {
+      return { error: `genre must be one of: ${GENRES.join(", ")}` };
+    }
+    filter.genre = genre;
+  }
+
+  if (read !== undefined) {
+    if (read !== "true" && read !== "false") {
+      return { error: 'read must be "true" or "false"' };
+    }
+    filter.read = read === "true";
+  }
+
+  if (author !== undefined) {
+    if (!mongoose.isObjectIdOrHexString(author)) {
+      return { error: "author must be a valid author id" };
+    }
+    filter.author = author;
+  }
+
+  if (tag !== undefined) {
+    if (tag.trim() === "") {
+      return { error: "tag must not be empty" };
+    }
+    filter.tags = tag.trim().toLowerCase();
+  }
+
+  if (q !== undefined && q.trim() !== "") {
+    filter.title = { $regex: escapeRegex(q.trim()), $options: "i" };
+  }
+
+  if (!SORT_FIELDS.includes(sort)) {
+    return { error: `sort must be one of: ${SORT_FIELDS.join(", ")}` };
+  }
+
+  if (order !== "asc" && order !== "desc") {
+    return { error: 'order must be "asc" or "desc"' };
+  }
+
+  const limit =
+    query.limit === undefined
+      ? 10
+      : /^\d+$/.test(query.limit)
+        ? Number(query.limit)
+        : 0;
+  if (limit < 1 || limit > 50) {
+    return { error: "limit must be an integer from 1 to 50" };
+  }
+
+  const page =
+    query.page === undefined
+      ? 1
+      : /^\d+$/.test(query.page)
+        ? Number(query.page)
+        : 0;
+  if (page < 1) {
+    return { error: "page must be a positive integer" };
+  }
+
+  return { filter, sort, direction: order === "desc" ? -1 : 1, limit, page };
 }
 
 app.get(
@@ -128,6 +226,45 @@ app.delete(
 
     await author.deleteOne();
     res.status(204).end();
+  }),
+);
+
+app.get(
+  "/api/books",
+  route(async (req, res) => {
+    const parsed = parseListQuery(req.query);
+    if (parsed.error) {
+      return res.status(400).json({ error: parsed.error });
+    }
+
+    const { filter, sort, direction, limit, page } = parsed;
+
+    const [books, total] = await Promise.all([
+      Book.find(filter)
+        .collation({ locale: "en", strength: 2 })
+        .sort({ [sort]: direction, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate("author", "name"),
+      Book.countDocuments(filter),
+    ]);
+
+    res.set("X-Total-Count", String(total));
+    res.json(books);
+  }),
+);
+
+app.get(
+  "/api/books/:id",
+  route(async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return badId(res);
+
+    const book = await Book.findById(req.params.id).populate("author", "name");
+    if (!book) {
+      return res.status(404).json({ error: "Book not found" });
+    }
+
+    res.json(book);
   }),
 );
 
