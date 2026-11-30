@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { GENRES } from "../constants";
 
+function parseTags(text) {
+  return text
+    .split(",")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== "");
+}
+
 function BookForm({ book, authors, submitting, error, onSubmit, onCancel }) {
   const [title, setTitle] = useState(book ? book.title : "");
   const [authorId, setAuthorId] = useState(book ? book.author.id : "");
@@ -10,6 +17,7 @@ function BookForm({ book, authors, submitting, error, onSubmit, onCancel }) {
   const [rating, setRating] = useState(
     book && book.rating !== null ? String(book.rating) : "",
   );
+  const [tagsText, setTagsText] = useState(book ? book.tags.join(", ") : "");
 
   const handleReadChange = (checked) => {
     setRead(checked);
@@ -25,7 +33,7 @@ function BookForm({ book, authors, submitting, error, onSubmit, onCancel }) {
       genre,
       read,
       rating: rating === "" ? null : Number(rating),
-      tags: book ? book.tags : [],
+      tags: parseTags(tagsText),
     });
   };
 
@@ -68,6 +76,11 @@ function BookForm({ book, authors, submitting, error, onSubmit, onCancel }) {
             </option>
           ))}
         </select>
+      </label>
+
+      <label>
+        Tags (comma separated, up to 5)
+        <input value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
       </label>
 
       <label className="inline">

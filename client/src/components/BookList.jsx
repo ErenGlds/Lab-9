@@ -9,6 +9,15 @@ function BookList({ books, busy, onEdit, onToggleRead, onRate, onDelete }) {
               {book.year} · {book.genre} · {book.read ? "Read" : "Unread"}
               {book.rating !== null && ` · ${book.rating}/5`}
             </div>
+            {book.tags.length > 0 && (
+              <div className="tags">
+                {book.tags.map((tag) => (
+                  <span key={tag} className="tag">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
           <div className="actions">
             <button onClick={() => onToggleRead(book)} disabled={busy}>

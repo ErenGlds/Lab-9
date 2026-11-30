@@ -10,6 +10,13 @@ function Filters({ filters, authors, onChange }) {
         onChange={(e) => onChange({ q: e.target.value })}
       />
 
+      <input
+        type="search"
+        placeholder="Filter by tag"
+        value={filters.tag}
+        onChange={(e) => onChange({ tag: e.target.value })}
+      />
+
       <select
         value={filters.author}
         onChange={(e) => onChange({ author: e.target.value })}

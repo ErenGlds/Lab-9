@@ -15,6 +15,7 @@ import AuthorsPanel from "./components/AuthorsPanel";
 
 const INITIAL_FILTERS = {
   q: "",
+  tag: "",
   author: "",
   genre: "",
   read: "",

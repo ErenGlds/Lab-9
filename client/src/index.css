@@ -157,3 +157,16 @@ button:disabled {
   gap: 12px;
   padding: 4px 0;
 }
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.tag {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  background: #e5e7eb;
+  border-radius: 999px;
+}
