@@ -13,6 +13,7 @@ import BookForm from "./components/BookForm";
 import StatsPanel from "./components/StatsPanel";
 import AuthorsPanel from "./components/AuthorsPanel";
 import Pagination from "./components/Pagination";
+import ErrorMessage from "./components/ErrorMessage";
 
 const PAGE_SIZE = 10;
 
@@ -28,10 +29,8 @@ const INITIAL_FILTERS = {
   limit: PAGE_SIZE,
 };
 
-function describe(err) {
-  return err.details && err.details.length > 0
-    ? err.details.join(", ")
-    : err.message;
+function toError(err) {
+  return { message: err.message, details: err.details ?? [] };
 }
 
 function App() {
@@ -95,7 +94,9 @@ function App() {
   const total = result.total;
   const authors = authorsResult.authors;
   const authorsLoadError =
-    authorsResult.key === authorsKey ? authorsResult.error : null;
+    authorsResult.key === authorsKey && authorsResult.error
+      ? { message: authorsResult.error, details: [] }
+      : null;
 
   const changeFilters = (changes) => {
     setFilters((current) => ({ ...current, ...changes, page: 1 }));
@@ -128,7 +129,7 @@ function App() {
       setForm(null);
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setFormError(describe(err));
+      setFormError(toError(err));
     } finally {
       setSubmitting(false);
     }
@@ -142,7 +143,7 @@ function App() {
       await action();
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setActionError(describe(err));
+      setActionError(toError(err));
     } finally {
       setBusy(false);
     }
@@ -161,7 +162,13 @@ function App() {
 
   const removeBook = (book) => {
     if (!window.confirm(`Delete "${book.title}"?`)) return;
-    runAction(() => deleteBook(book.id));
+
+    runAction(async () => {
+      await deleteBook(book.id);
+      if (books.length === 1 && filters.page > 1) {
+        setFilters((current) => ({ ...current, page: current.page - 1 }));
+      }
+    });
   };
 
   const addAuthor = async (data) => {
@@ -173,7 +180,7 @@ function App() {
       setAuthorsKey((key) => key + 1);
       return true;
     } catch (err) {
-      setAuthorError(describe(err));
+      setAuthorError(toError(err));
       return false;
     } finally {
       setAuthorBusy(false);
@@ -190,7 +197,7 @@ function App() {
       await deleteAuthor(author.id);
       setAuthorsKey((key) => key + 1);
     } catch (err) {
-      setAuthorError(describe(err));
+      setAuthorError(toError(err));
     } finally {
       setAuthorBusy(false);
     }
@@ -226,7 +233,7 @@ function App() {
 
       <Filters filters={filters} authors={authors} onChange={changeFilters} />
 
-      {actionError && <p className="error">{actionError}</p>}
+      <ErrorMessage error={actionError} />
 
       {loading && <p>Loading books...</p>}
 

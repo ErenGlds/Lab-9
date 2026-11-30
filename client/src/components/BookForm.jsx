@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GENRES } from "../constants";
+import ErrorMessage from "./ErrorMessage";
 
 function parseTags(text) {
   return text
@@ -108,7 +109,7 @@ function BookForm({ book, authors, submitting, error, onSubmit, onCancel }) {
         </select>
       </label>
 
-      {error && <p className="error">{error}</p>}
+      <ErrorMessage error={error} />
 
       <div className="actions">
         <button type="submit" disabled={submitting}>

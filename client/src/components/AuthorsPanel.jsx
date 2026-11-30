@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ErrorMessage from "./ErrorMessage";
 
 function AuthorsPanel({ authors, error, busy, onCreate, onDelete }) {
   const [name, setName] = useState("");
@@ -37,7 +38,7 @@ function AuthorsPanel({ authors, error, busy, onCreate, onDelete }) {
         </button>
       </form>
 
-      {error && <p className="error">{error}</p>}
+      <ErrorMessage error={error} />
 
       {authors.length === 0 ? (
         <p>No authors yet.</p>
