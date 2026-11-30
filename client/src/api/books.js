@@ -1,46 +1,11 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
+import { buildQuery, request, send } from "./request";
 
-async function request(path, { method = "GET", body, signal } = {}) {
-  const options = { method, signal };
-
-  if (body !== undefined) {
-    options.headers = { "Content-Type": "application/json" };
-    options.body = JSON.stringify(body);
-  }
-
-  const response = await fetch(`${BASE_URL}${path}`, options);
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    const message =
-      data && typeof data.error === "string"
-        ? data.error
-        : `Request failed with status ${response.status}`;
-    throw new Error(message);
-  }
-
-  if (response.status === 204) {
-    return null;
-  }
-
-  return response.json();
-}
-
-function buildQuery(params) {
-  const search = new URLSearchParams();
-
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== "" && value !== undefined && value !== null) {
-      search.set(key, String(value));
-    }
+export async function fetchBooks(params = {}, signal) {
+  const { data, headers } = await send(`/api/books${buildQuery(params)}`, {
+    signal,
   });
-
-  const text = search.toString();
-  return text ? `?${text}` : "";
-}
-
-export function fetchBooks(params = {}, signal) {
-  return request(`/api/books${buildQuery(params)}`, { signal });
+  const total = Number(headers.get("X-Total-Count") ?? 0);
+  return { books: data, total };
 }
 
 export function fetchStats(signal) {
