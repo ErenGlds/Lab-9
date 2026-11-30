@@ -21,6 +21,15 @@ const QUERY_KEYS = [
   "limit",
   "page",
 ];
+const BOOK_FIELDS = [
+  "title",
+  "author",
+  "year",
+  "genre",
+  "read",
+  "rating",
+  "tags",
+];
 
 const app = express();
 
@@ -63,8 +72,12 @@ function route(handler) {
   };
 }
 
+function isObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function pick(body, keys) {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+  if (!isObject(body)) {
     return {};
   }
   return Object.fromEntries(
@@ -74,6 +87,14 @@ function pick(body, keys) {
 
 function badId(res) {
   return res.status(400).json({ error: "id must be a valid ObjectId" });
+}
+
+async function authorProblem(authorId) {
+  if (!mongoose.isObjectIdOrHexString(authorId)) {
+    return "author must be the id of an existing author";
+  }
+  const exists = await Author.exists({ _id: authorId });
+  return exists ? null : "author does not exist: no author has this id";
 }
 
 function escapeRegex(text) {
@@ -265,6 +286,106 @@ app.get(
     }
 
     res.json(book);
+  }),
+);
+
+app.post(
+  "/api/books",
+  route(async (req, res) => {
+    const data = pick(req.body, BOOK_FIELDS);
+
+    if (data.author !== undefined) {
+      const problem = await authorProblem(data.author);
+      if (problem) {
+        return res.status(400).json({ error: problem });
+      }
+    }
+
+    const book = await Book.create(data);
+    await book.populate("author", "name");
+    res.status(201).location(`/api/books/${book.id}`).json(book);
+  }),
+);
+
+app.put(
+  "/api/books/:id",
+  route(async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return badId(res);
+
+    const book = await Book.findById(req.params.id);
+    if (!book) {
+      return res.status(404).json({ error: "Book not found" });
+    }
+
+    const data = pick(req.body, BOOK_FIELDS);
+
+    if (data.author !== undefined) {
+      const problem = await authorProblem(data.author);
+      if (problem) {
+        return res.status(400).json({ error: problem });
+      }
+    }
+
+    book.set({
+      title: undefined,
+      author: undefined,
+      year: undefined,
+      genre: "other",
+      read: false,
+      rating: null,
+      tags: [],
+      ...data,
+    });
+    await book.save();
+    await book.populate("author", "name");
+    res.json(book);
+  }),
+);
+
+app.patch(
+  "/api/books/:id",
+  route(async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return badId(res);
+
+    if (!isObject(req.body)) {
+      return res
+        .status(400)
+        .json({ error: "Request body must be a JSON object" });
+    }
+
+    const book = await Book.findById(req.params.id);
+    if (!book) {
+      return res.status(404).json({ error: "Book not found" });
+    }
+
+    const data = pick(req.body, BOOK_FIELDS);
+
+    if (data.author !== undefined) {
+      const problem = await authorProblem(data.author);
+      if (problem) {
+        return res.status(400).json({ error: problem });
+      }
+    }
+
+    book.set(data);
+    await book.save();
+    await book.populate("author", "name");
+    res.json(book);
+  }),
+);
+
+app.delete(
+  "/api/books/:id",
+  route(async (req, res) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) return badId(res);
+
+    const book = await Book.findById(req.params.id);
+    if (!book) {
+      return res.status(404).json({ error: "Book not found" });
+    }
+
+    await book.deleteOne();
+    res.status(204).end();
   }),
 );
 
