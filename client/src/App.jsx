@@ -6,17 +6,45 @@ import {
   patchBook,
   deleteBook,
 } from "./api/books";
+import { fetchAuthors, createAuthor, deleteAuthor } from "./api/authors";
 import Filters from "./components/Filters";
 import BookList from "./components/BookList";
 import BookForm from "./components/BookForm";
 import StatsPanel from "./components/StatsPanel";
+import AuthorsPanel from "./components/AuthorsPanel";
 
-const INITIAL_FILTERS = { q: "", genre: "", read: "", sort: "", order: "asc" };
+const INITIAL_FILTERS = {
+  q: "",
+  author: "",
+  genre: "",
+  read: "",
+  sort: "",
+  order: "asc",
+};
+
+function describe(err) {
+  return err.details && err.details.length > 0
+    ? err.details.join(", ")
+    : err.message;
+}
 
 function App() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [reloadKey, setReloadKey] = useState(0);
-  const [result, setResult] = useState({ key: null, books: [], error: null });
+  const [result, setResult] = useState({
+    key: null,
+    books: [],
+    total: 0,
+    error: null,
+  });
+  const [authorsKey, setAuthorsKey] = useState(0);
+  const [authorsResult, setAuthorsResult] = useState({
+    key: null,
+    authors: [],
+    error: null,
+  });
+  const [authorBusy, setAuthorBusy] = useState(false);
+  const [authorError, setAuthorError] = useState(null);
   const [form, setForm] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState(null);
@@ -29,18 +57,38 @@ function App() {
     const controller = new AbortController();
 
     fetchBooks(filters, controller.signal)
-      .then((data) => setResult({ key: requestKey, books: data, error: null }))
+      .then(({ books, total }) =>
+        setResult({ key: requestKey, books, total, error: null }),
+      )
       .catch((err) => {
         if (err.name === "AbortError") return;
-        setResult({ key: requestKey, books: [], error: err.message });
+        setResult({ key: requestKey, books: [], total: 0, error: err.message });
       });
 
     return () => controller.abort();
   }, [filters, requestKey]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetchAuthors(controller.signal)
+      .then((data) =>
+        setAuthorsResult({ key: authorsKey, authors: data, error: null }),
+      )
+      .catch((err) => {
+        if (err.name === "AbortError") return;
+        setAuthorsResult({ key: authorsKey, authors: [], error: err.message });
+      });
+
+    return () => controller.abort();
+  }, [authorsKey]);
+
   const loading = result.key !== requestKey;
   const error = loading ? null : result.error;
   const books = result.books;
+  const authors = authorsResult.authors;
+  const authorsLoadError =
+    authorsResult.key === authorsKey ? authorsResult.error : null;
 
   const changeFilters = (changes) => {
     setFilters((current) => ({ ...current, ...changes }));
@@ -69,7 +117,7 @@ function App() {
       setForm(null);
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setFormError(err.message);
+      setFormError(describe(err));
     } finally {
       setSubmitting(false);
     }
@@ -83,7 +131,7 @@ function App() {
       await action();
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setActionError(err.message);
+      setActionError(describe(err));
     } finally {
       setBusy(false);
     }
@@ -105,16 +153,57 @@ function App() {
     runAction(() => deleteBook(book.id));
   };
 
+  const addAuthor = async (data) => {
+    setAuthorBusy(true);
+    setAuthorError(null);
+
+    try {
+      await createAuthor(data);
+      setAuthorsKey((key) => key + 1);
+      return true;
+    } catch (err) {
+      setAuthorError(describe(err));
+      return false;
+    } finally {
+      setAuthorBusy(false);
+    }
+  };
+
+  const removeAuthor = async (author) => {
+    if (!window.confirm(`Delete author "${author.name}"?`)) return;
+
+    setAuthorBusy(true);
+    setAuthorError(null);
+
+    try {
+      await deleteAuthor(author.id);
+      setAuthorsKey((key) => key + 1);
+    } catch (err) {
+      setAuthorError(describe(err));
+    } finally {
+      setAuthorBusy(false);
+    }
+  };
+
   return (
     <div className="app">
       <h1>Reading List</h1>
 
       <StatsPanel refreshKey={reloadKey} />
 
+      <AuthorsPanel
+        authors={authors}
+        error={authorError ?? authorsLoadError}
+        busy={authorBusy}
+        onCreate={addAuthor}
+        onDelete={removeAuthor}
+      />
+
       {form ? (
         <BookForm
           key={form.book ? form.book.id : "new"}
           book={form.book}
+          authors={authors}
           submitting={submitting}
           error={formError}
           onSubmit={handleSubmit}
@@ -124,7 +213,7 @@ function App() {
         <button onClick={() => openForm(null)}>Add book</button>
       )}
 
-      <Filters filters={filters} onChange={changeFilters} />
+      <Filters filters={filters} authors={authors} onChange={changeFilters} />
 
       {actionError && <p className="error">{actionError}</p>}
 

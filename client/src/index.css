@@ -124,3 +124,36 @@ button:disabled {
   align-items: center;
   gap: 8px;
 }
+.authors {
+  padding: 12px;
+  margin-bottom: 16px;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}
+
+.authors h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.author-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.author-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.author-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+}

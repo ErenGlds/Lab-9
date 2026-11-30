@@ -1,14 +1,26 @@
 import { GENRES } from "../constants";
 
-function Filters({ filters, onChange }) {
+function Filters({ filters, authors, onChange }) {
   return (
     <div className="filters">
       <input
         type="search"
-        placeholder="Search title or author"
+        placeholder="Search title"
         value={filters.q}
         onChange={(e) => onChange({ q: e.target.value })}
       />
+
+      <select
+        value={filters.author}
+        onChange={(e) => onChange({ author: e.target.value })}
+      >
+        <option value="">All authors</option>
+        {authors.map((author) => (
+          <option key={author.id} value={author.id}>
+            {author.name}
+          </option>
+        ))}
+      </select>
 
       <select
         value={filters.genre}
@@ -37,7 +49,6 @@ function Filters({ filters, onChange }) {
       >
         <option value="">Default order</option>
         <option value="title">Sort by title</option>
-        <option value="author">Sort by author</option>
         <option value="year">Sort by year</option>
         <option value="rating">Sort by rating</option>
       </select>

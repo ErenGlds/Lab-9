@@ -4,7 +4,7 @@ function BookList({ books, busy, onEdit, onToggleRead, onRate, onDelete }) {
       {books.map((book) => (
         <li key={book.id} className="book">
           <div>
-            <strong>{book.title}</strong> by {book.author}
+            <strong>{book.title}</strong> by {book.author.name}
             <div className="meta">
               {book.year} · {book.genre} · {book.read ? "Read" : "Unread"}
               {book.rating !== null && ` · ${book.rating}/5`}

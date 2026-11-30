@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { GENRES } from "../constants";
 
-function BookForm({ book, submitting, error, onSubmit, onCancel }) {
+function BookForm({ book, authors, submitting, error, onSubmit, onCancel }) {
   const [title, setTitle] = useState(book ? book.title : "");
-  const [author, setAuthor] = useState(book ? book.author : "");
+  const [authorId, setAuthorId] = useState(book ? book.author.id : "");
   const [year, setYear] = useState(book ? String(book.year) : "");
   const [genre, setGenre] = useState(book ? book.genre : "fiction");
   const [read, setRead] = useState(book ? book.read : false);
@@ -20,11 +20,12 @@ function BookForm({ book, submitting, error, onSubmit, onCancel }) {
     e.preventDefault();
     onSubmit({
       title,
-      author,
+      author: authorId,
       year: Number(year),
       genre,
       read,
       rating: rating === "" ? null : Number(rating),
+      tags: book ? book.tags : [],
     });
   };
 
@@ -39,7 +40,14 @@ function BookForm({ book, submitting, error, onSubmit, onCancel }) {
 
       <label>
         Author
-        <input value={author} onChange={(e) => setAuthor(e.target.value)} />
+        <select value={authorId} onChange={(e) => setAuthorId(e.target.value)}>
+          <option value="">Select author</option>
+          {authors.map((author) => (
+            <option key={author.id} value={author.id}>
+              {author.name}
+            </option>
+          ))}
+        </select>
       </label>
 
       <label>
