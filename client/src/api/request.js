@@ -1,51 +1,84 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
+import { clearSession, loadSession } from "../auth/session.js";
+
+const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
 
 export class ApiError extends Error {
-  constructor(message, details = []) {
+  constructor(message, status, details) {
     super(message);
     this.name = "ApiError";
+    this.status = status;
     this.details = details;
   }
 }
 
-export function buildQuery(params) {
-  const search = new URLSearchParams();
+let unauthorizedHandler = null;
 
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== "" && value !== undefined && value !== null) {
-      search.set(key, String(value));
-    }
-  });
-
-  const text = search.toString();
-  return text ? `?${text}` : "";
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
 }
 
-export async function send(path, { method = "GET", body, signal } = {}) {
-  const options = { method, signal };
-
+export async function send(path, { method = "GET", body } = {}) {
+  const session = loadSession();
+  const headers = {};
   if (body !== undefined) {
-    options.headers = { "Content-Type": "application/json" };
-    options.body = JSON.stringify(body);
+    headers["Content-Type"] = "application/json";
+  }
+  if (session?.token) {
+    headers.Authorization = `Bearer ${session.token}`;
   }
 
-  const response = await fetch(`${BASE_URL}${path}`, options);
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => null);
-    const message =
-      data && typeof data.error === "string"
-        ? data.error
-        : `Request failed with status ${response.status}`;
-    const details = data && Array.isArray(data.details) ? data.details : [];
-    throw new ApiError(message, details);
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Could not reach the server", 0);
   }
 
-  const data = response.status === 204 ? null : await response.json();
-  return { data, headers: response.headers };
+  if (response.ok) {
+    return response;
+  }
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch {
+    payload = null;
+  }
+
+  if (response.status === 401 && session?.token) {
+    clearSession();
+    if (unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    throw new ApiError("Your session has expired. Please sign in again.", 401);
+  }
+
+  throw new ApiError(
+    payload?.error ?? `Request failed with status ${response.status}`,
+    response.status,
+    payload?.details,
+  );
 }
 
 export async function request(path, options) {
-  const { data } = await send(path, options);
-  return data;
+  const response = await send(path, options);
+  if (response.status === 204) {
+    return null;
+  }
+  return response.json();
+}
+
+export function buildQuery(params) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
 }
