@@ -169,6 +169,8 @@ app.get("/api/me", requireAuth, (req, res) => {
   res.json(req.user);
 });
 
+app.use("/api/books", requireAuth);
+
 app.get(
   "/api/authors",
   route(async (req, res) => {
@@ -238,6 +240,7 @@ app.get(
         .status(400)
         .json({ error: "Invalid query", details: problems });
     }
+    filter.owner = req.user._id;
 
     const [total, books] = await Promise.all([
       Book.countDocuments(filter),
@@ -257,7 +260,10 @@ app.get(
   "/api/books/:id",
   validateId,
   route(async (req, res) => {
-    const book = await Book.findById(req.params.id).populate("author", "name");
+    const book = await Book.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+    }).populate("author", "name");
     if (!book) {
       return res.status(404).json({ error: "Book not found" });
     }
@@ -273,7 +279,7 @@ app.post(
     if (problem) {
       return res.status(400).json({ error: problem });
     }
-    const book = await Book.create(data);
+    const book = await Book.create({ ...data, owner: req.user._id });
     await book.populate("author", "name");
     res.status(201).json(book);
   }),
@@ -283,7 +289,10 @@ app.put(
   "/api/books/:id",
   validateId,
   route(async (req, res) => {
-    const book = await Book.findById(req.params.id);
+    const book = await Book.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+    });
     if (!book) {
       return res.status(404).json({ error: "Book not found" });
     }
@@ -305,7 +314,10 @@ app.patch(
   "/api/books/:id",
   validateId,
   route(async (req, res) => {
-    const book = await Book.findById(req.params.id);
+    const book = await Book.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+    });
     if (!book) {
       return res.status(404).json({ error: "Book not found" });
     }
@@ -327,7 +339,10 @@ app.delete(
   "/api/books/:id",
   validateId,
   route(async (req, res) => {
-    const book = await Book.findByIdAndDelete(req.params.id);
+    const book = await Book.findOneAndDelete({
+      _id: req.params.id,
+      owner: req.user._id,
+    });
     if (!book) {
       return res.status(404).json({ error: "Book not found" });
     }
