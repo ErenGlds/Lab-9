@@ -7,6 +7,7 @@ import Book, { GENRES } from "./models/Book.js";
 import User from "./models/User.js";
 import { requestLogger } from "./middleware/logger.js";
 import { validateId } from "./middleware/validateId.js";
+import { requireAuth, signToken } from "./middleware/auth.js";
 
 const PORT = Number(process.env.PORT) || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
@@ -20,6 +21,7 @@ const BOOK_FIELDS = [
   "tags",
 ];
 const BCRYPT_COST = 12;
+const DUMMY_HASH = await bcrypt.hash("dummy-password-for-timing", BCRYPT_COST);
 
 const app = express();
 
@@ -135,6 +137,37 @@ app.post(
     res.status(201).json(user);
   }),
 );
+
+app.post(
+  "/api/auth/login",
+  route(async (req, res) => {
+    const { email, password } = req.body ?? {};
+
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res
+        .status(400)
+        .json({ error: "email and password are required strings" });
+    }
+
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select("+passwordHash");
+    const tooLong = Buffer.byteLength(password, "utf8") > 72;
+    const hash = user && !tooLong ? user.passwordHash : DUMMY_HASH;
+    const matches = await bcrypt.compare(tooLong ? "" : password, hash);
+
+    if (!user || tooLong || !matches) {
+      res.set("WWW-Authenticate", "Bearer");
+      return res.status(401).json({ error: "Invalid email or password" });
+    }
+
+    res.json({ token: signToken(user), user });
+  }),
+);
+
+app.get("/api/me", requireAuth, (req, res) => {
+  res.json(req.user);
+});
 
 app.get(
   "/api/authors",
