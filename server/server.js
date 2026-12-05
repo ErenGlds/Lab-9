@@ -170,6 +170,7 @@ app.get("/api/me", requireAuth, (req, res) => {
 });
 
 app.use("/api/books", requireAuth);
+app.use("/api/stats", requireAuth);
 
 app.get(
   "/api/authors",
@@ -353,7 +354,10 @@ app.delete(
 app.get(
   "/api/stats",
   route(async (req, res) => {
+    const mine = { $match: { owner: req.user._id } };
+
     const [totals] = await Book.aggregate([
+      mine,
       {
         $group: {
           _id: null,
@@ -364,6 +368,7 @@ app.get(
       },
     ]);
     const byGenre = await Book.aggregate([
+      mine,
       { $group: { _id: "$genre", count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]);
