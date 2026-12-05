@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useAuth } from "../auth/useAuth.js";
 import ErrorMessage from "./ErrorMessage";
 
 function AuthorsPanel({ authors, error, busy, onCreate, onDelete }) {
+  const { isAdmin } = useAuth();
   const [name, setName] = useState("");
   const [born, setBorn] = useState("");
 
@@ -50,9 +52,11 @@ function AuthorsPanel({ authors, error, busy, onCreate, onDelete }) {
                 {author.name}
                 {author.born ? ` (${author.born})` : ""}
               </span>
-              <button onClick={() => onDelete(author)} disabled={busy}>
-                Delete
-              </button>
+              {isAdmin && (
+                <button onClick={() => onDelete(author)} disabled={busy}>
+                  Delete
+                </button>
+              )}
             </li>
           ))}
         </ul>
