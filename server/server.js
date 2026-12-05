@@ -20,6 +20,7 @@ const BOOK_FIELDS = [
   "rating",
   "tags",
 ];
+const AUTHOR_FIELDS = ["name", "born"];
 const BCRYPT_COST = 12;
 const DUMMY_HASH = await bcrypt.hash("dummy-password-for-timing", BCRYPT_COST);
 
@@ -196,7 +197,7 @@ app.get(
 app.post(
   "/api/authors",
   route(async (req, res) => {
-    const author = await Author.create(pick(req.body, ["name"]));
+    const author = await Author.create(pick(req.body, AUTHOR_FIELDS));
     res.status(201).json(author);
   }),
 );
@@ -210,7 +211,7 @@ app.patch(
     if (!author) {
       return res.status(404).json({ error: "Author not found" });
     }
-    author.set(pick(req.body, ["name"]));
+    author.set(pick(req.body, AUTHOR_FIELDS));
     await author.save();
     res.json(author);
   }),
