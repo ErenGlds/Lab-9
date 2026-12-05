@@ -1,19 +1,19 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   fetchBooks,
   createBook,
   replaceBook,
   patchBook,
   deleteBook,
-} from "./api/books";
-import { fetchAuthors, createAuthor, deleteAuthor } from "./api/authors";
-import Filters from "./components/Filters";
-import BookList from "./components/BookList";
-import BookForm from "./components/BookForm";
-import StatsPanel from "./components/StatsPanel";
-import AuthorsPanel from "./components/AuthorsPanel";
-import Pagination from "./components/Pagination";
-import ErrorMessage from "./components/ErrorMessage";
+} from "../api/books";
+import { fetchAuthors, createAuthor, deleteAuthor } from "../api/authors";
+import Filters from "../components/Filters";
+import BookList from "../components/BookList";
+import BookForm from "../components/BookForm";
+import StatsPanel from "../components/StatsPanel";
+import AuthorsPanel from "../components/AuthorsPanel";
+import Pagination from "../components/Pagination";
+import ErrorMessage from "../components/ErrorMessage";
 
 const PAGE_SIZE = 10;
 
@@ -273,3 +273,4 @@ function App() {
 }
 
 export default App;
+
