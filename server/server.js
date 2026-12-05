@@ -7,7 +7,7 @@ import Book, { GENRES } from "./models/Book.js";
 import User from "./models/User.js";
 import { requestLogger } from "./middleware/logger.js";
 import { validateId } from "./middleware/validateId.js";
-import { requireAuth, signToken } from "./middleware/auth.js";
+import { requireAuth, requireRole, signToken } from "./middleware/auth.js";
 
 const PORT = Number(process.env.PORT) || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || "http://localhost:5173";
@@ -171,6 +171,7 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 app.use("/api/books", requireAuth);
 app.use("/api/stats", requireAuth);
+app.use("/api/authors", requireAuth);
 
 app.get(
   "/api/authors",
@@ -202,6 +203,7 @@ app.post(
 
 app.patch(
   "/api/authors/:id",
+  requireRole("admin"),
   validateId,
   route(async (req, res) => {
     const author = await Author.findById(req.params.id);
@@ -216,18 +218,20 @@ app.patch(
 
 app.delete(
   "/api/authors/:id",
+  requireRole("admin"),
   validateId,
   route(async (req, res) => {
-    const inUse = await Book.exists({ author: req.params.id });
-    if (inUse) {
-      return res
-        .status(409)
-        .json({ error: "Author still has books and cannot be deleted" });
-    }
-    const author = await Author.findByIdAndDelete(req.params.id);
+    const author = await Author.findById(req.params.id);
     if (!author) {
       return res.status(404).json({ error: "Author not found" });
     }
+    const inUse = await Book.exists({ author: author._id });
+    if (inUse) {
+      return res
+        .status(409)
+        .json({ error: "Author is used by books and cannot be deleted" });
+    }
+    await author.deleteOne();
     res.status(204).end();
   }),
 );
