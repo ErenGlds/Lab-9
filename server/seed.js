@@ -1,3 +1,4 @@
+/* global process */
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import Author from "./models/Author.js";

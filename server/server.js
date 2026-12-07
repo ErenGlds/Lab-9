@@ -1,3 +1,5 @@
+import process from "node:process";
+import { Buffer } from "node:buffer";
 import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
@@ -54,6 +56,12 @@ function parseListQuery(query) {
   if (typeof query.q === "string" && query.q.trim()) {
     filter.title = { $regex: escapeRegex(query.q.trim()), $options: "i" };
   }
+  if (typeof query.tag === "string" && query.tag.trim()) {
+    filter.tags = {
+      $regex: `^${escapeRegex(query.tag.trim())}$`,
+      $options: "i",
+    };
+  }
   if (typeof query.genre === "string" && query.genre) {
     if (!GENRES.includes(query.genre)) {
       problems.push(`genre must be one of: ${GENRES.join(", ")}`);
@@ -76,20 +84,21 @@ function parseListQuery(query) {
     }
   }
 
-  const sortFields = {
-    title: "title",
-    year: "year",
-    rating: "rating",
-    created: "createdAt",
-  };
-  const sortKey = typeof query.sort === "string" ? query.sort : "created";
-  const sortField = sortFields[sortKey.replace(/^-/, "")];
-  if (!sortField) {
-    problems.push(
-      "sort must be one of: title, year, rating, created (prefix - for descending)",
-    );
+  const sortFields = { title: "title", year: "year", rating: "rating" };
+  let sortField = "createdAt";
+  if (query.sort !== undefined && query.sort !== "") {
+    if (!sortFields[query.sort]) {
+      problems.push("sort must be one of: title, year, rating");
+    } else {
+      sortField = sortFields[query.sort];
+    }
   }
-  const sort = { [sortField ?? "createdAt"]: sortKey.startsWith("-") ? -1 : 1 };
+  const order =
+    query.order === undefined || query.order === "" ? "asc" : query.order;
+  if (order !== "asc" && order !== "desc") {
+    problems.push("order must be asc or desc");
+  }
+  const sort = { [sortField]: order === "desc" ? -1 : 1, _id: 1 };
 
   const page = query.page === undefined ? 1 : Number(query.page);
   const limit = query.limit === undefined ? 10 : Number(query.limit);

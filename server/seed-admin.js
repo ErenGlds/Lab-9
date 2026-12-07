@@ -1,3 +1,5 @@
+import process from "node:process";
+import { Buffer } from "node:buffer";
 import mongoose from "mongoose";
 import bcrypt from "bcrypt";
 import User from "./models/User.js";
