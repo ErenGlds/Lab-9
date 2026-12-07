@@ -17,7 +17,7 @@ export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
 }
 
-export async function send(path, { method = "GET", body } = {}) {
+export async function send(path, { method = "GET", body, signal } = {}) {
   const session = loadSession();
   const headers = {};
   if (body !== undefined) {
@@ -33,13 +33,18 @@ export async function send(path, { method = "GET", body } = {}) {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
-  } catch {
+  } catch (err) {
+    if (err.name === "AbortError") {
+      throw err;
+    }
     throw new ApiError("Could not reach the server", 0);
   }
 
   if (response.ok) {
-    return response;
+    const data = response.status === 204 ? null : await response.json();
+    return { data, headers: response.headers };
   }
 
   let payload;
@@ -65,11 +70,8 @@ export async function send(path, { method = "GET", body } = {}) {
 }
 
 export async function request(path, options) {
-  const response = await send(path, options);
-  if (response.status === 204) {
-    return null;
-  }
-  return response.json();
+  const { data } = await send(path, options);
+  return data;
 }
 
 export function buildQuery(params) {
